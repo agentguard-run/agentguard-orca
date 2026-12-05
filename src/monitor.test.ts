@@ -348,6 +348,12 @@ test('stop: every answer of the plugin is shown, and no answer is "not known"', 
   const answers: [unknown, string, string][] = [
     [finished({ ok: false, outcome: 'refused', reason: 'The worker is not running. Nothing was sent.' }, 1), 'refused', 'Not stopped: The worker is not running. Nothing was sent.'],
     [finished({ ok: false, outcome: 'refused', reason: 'That process is an agent session.' }, 1), 'refused', 'Not stopped: That process is an agent session.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'The memory watch is not running.' }, 1), 'refused', 'Not stopped: The memory watch is not running.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'The list is out of date. Look at the list again. Nothing was sent.' }, 1), 'refused', 'Not stopped: The list is out of date. Look at the list again. Nothing was sent.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'That process is not on the list. Nothing was sent.' }, 1), 'refused', 'Not stopped: That process is not on the list. Nothing was sent.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'That process changed since the list was shown. Look at the list again. Nothing was sent.' }, 1), 'refused', 'Not stopped: That process changed since the list was shown. Look at the list again. Nothing was sent.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'The stop could not be carried out. Nothing was sent.' }, 1), 'refused', 'Not stopped: The stop could not be carried out. Nothing was sent.'],
+    [finished({ ok: false, outcome: 'refused', reason: 'Usage: node runtime/growth-stop.cjs <id> <name>, both as the AgentGuard memory list gives them' }, 1), 'refused', 'Not stopped: the plugin refused and gave no reason it could show.'],
     [finished({ ok: false, outcome: 'refused', reason: 'The process already exited.' }, 1), 'refused', 'Not stopped: The process already exited.'],
     [finished({ ok: false, outcome: 'unknown', reason: 'The worker did not confirm. The process may or may not have been asked to stop: look at the list again.' }, 1), 'unknown', 'The worker did not confirm. The process may or may not have been asked to stop: look at the list again.'],
     [timedOut(), 'unknown', 'The request did not finish. The process may or may not have been asked to stop: look at the list again.'],
@@ -524,4 +530,12 @@ test('property: across 1,200 generated answers, nothing about a person reaches t
   // The generator must not be so hostile that nothing is ever shown: then the property proves nothing.
   assert.ok(shownNames > 300, `process names shown in ${shownNames} cases`)
   assert.ok(shownReasons > 300, `stop answers shown in ${shownReasons} cases`)
+})
+
+// Pacing
+
+test('pacing: nothing is read faster than every 15 seconds', async () => {
+  const { MIN_GAP_MS, REFRESH_MS } = await import('./constants.ts')
+  assert.ok(REFRESH_MS >= 15_000, 'the bar refresh')
+  assert.ok(MIN_GAP_MS >= 15_000, 'an event or a Refresh press')
 })

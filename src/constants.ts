@@ -22,8 +22,8 @@ export const BAR_CALL_MS = 2000
 export const PANEL_CALL_MS = 5000
 /** The bar is refreshed this often. Never faster than every 15 seconds. */
 export const REFRESH_MS = 20_000
-/** An agent status event may bring the next refresh forward, but never closer than this. */
-export const MIN_GAP_MS = 5000
+/** An agent status event may bring the next refresh forward, but never closer than this (no read is ever started faster than every 15 seconds). */
+export const MIN_GAP_MS = 15_000
 /** The panel counts as open for this long after it last asked. */
 export const PANEL_LEASE_MS = 45_000
 /** Today's counts are read again at most this often. */
