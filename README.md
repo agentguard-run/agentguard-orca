@@ -36,7 +36,7 @@ By the session id that Orca reports for each agent, and nothing else. When Orca 
 
 ## What is and is not verified
 
-Verified: the unit and property tests (98 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, the panel and the status bar item in Orca's desktop window with real data, and one real agent: a Claude Code chat started in Orca ran one shell command, AgentGuard's hook in that agent signed the decision, and the panel matched the agent to its AgentGuard session by the session id Orca reported and showed its limits and that one signed row.
+Verified: the unit and property tests (100 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, the panel and the status bar item in Orca's desktop window with real data, and one real agent: a Claude Code chat started in Orca ran one shell command, AgentGuard's hook in that agent signed the decision, and the panel matched the agent to its AgentGuard session by the session id Orca reported and showed its limits and that one signed row.
 
 Not verified: the "go to agent" focus, Codex (not installed on the test machine), and a Stop against a real growing process.
 

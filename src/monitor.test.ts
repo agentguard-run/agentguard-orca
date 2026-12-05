@@ -569,3 +569,15 @@ test('two agents reporting the same session id: neither gets a band, and the ses
   assert.deepEqual(model.agents.map((item) => [item.workspace, item.note]), [['one', 'shared_session_id'], ['two', 'shared_session_id'], ['three', null]])
   assert.ok(!d.calls.some((call) => call.args.includes('session-same')))
 })
+
+test('stop: a refresh that shows the same id and name under another process number or agent disarms (Neon AG99b)', async () => {
+  let list = growing()
+  const { d, monitor, stops } = await listed({ answers: { status: () => finished(list) } })
+  await monitor.pressStop('0123456789ab', 'node server.js')
+  list = machineStatus({ growth: { at: NOW - 1000, findings: [growthItem({ pid: 9999 })] } })
+  assert.equal((await monitor.refresh()).stop.armed, null)
+  d.clock.now += STOP_MIN_GAP_MS
+  const model = await monitor.pressStop('0123456789ab', 'node server.js')
+  assert.equal(stops().length, 0, 'the press after the change only arms again')
+  assert.equal(model.stop.armed?.id, '0123456789ab')
+})

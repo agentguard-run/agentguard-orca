@@ -139,6 +139,8 @@ export class Monitor {
   private export: JobView = idleJob()
   private jobs: { check: AbortController | null; export: AbortController | null } = { check: null, export: null }
   private stop: StopView = { armed: null, sending: false, answer: null }
+  /** The agent host and process number the armed Stop was pressed on; a change disarms it. */
+  private armedOn: { host: string; pid: number } | null = null
   private refreshedAt = 0
   private panelSeenAt = 0
   private running: Promise<PanelModel> | null = null
@@ -346,7 +348,8 @@ export class Monitor {
 
     // A Stop that was pressed once stays armed only while that very listing is still shown.
     const armed = this.stop.armed
-    if (armed && !this.processes.some((item) => item.id === armed.id && item.name === armed.name && item.status !== 'stop_sent')) {
+    const on = this.armedOn
+    if (armed && !this.processes.some((item) => item.id === armed.id && item.name === armed.name && item.status !== 'stop_sent' && on !== null && item.host === on.host && item.pid === on.pid)) {
       this.stop = { ...this.stop, armed: null }
     }
     this.refreshedAt = after
@@ -377,11 +380,13 @@ export class Monitor {
     const armed = this.stop.armed
     // A second press sooner than a second after the first (a double click, a held key) is not
     // a decision: it is ignored and the Stop line stays armed for a deliberate press.
-    if (armed && armed.id === listing.id && armed.name === listing.name && now <= armed.until && now < armed.until - STOP_ARM_MS + STOP_MIN_GAP_MS) {
+    const sameListing = armed !== null && armed.id === listing.id && armed.name === listing.name && this.armedOn !== null && this.armedOn.host === listing.host && this.armedOn.pid === listing.pid
+    if (armed && sameListing && now <= armed.until && now < armed.until - STOP_ARM_MS + STOP_MIN_GAP_MS) {
       return this.model()
     }
-    if (!armed || armed.id !== listing.id || armed.name !== listing.name || now > armed.until) {
+    if (!armed || !sameListing || now > armed.until) {
       this.stop = { armed: { id: listing.id, name: listing.name, until: now + STOP_ARM_MS }, sending: false, answer: null }
+      this.armedOn = { host: listing.host, pid: listing.pid }
       const setTimer = this.deps.setTimer ?? defaultTimer
       setTimer(() => {
         if (this.stop.armed && this.deps.now() > this.stop.armed.until) this.emit()

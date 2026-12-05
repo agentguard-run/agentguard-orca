@@ -267,7 +267,7 @@ export function shapeExport(answer: unknown, fileName: string, markers: readonly
   return {
     ok: true,
     lines: [
-      `Exported and verified: ${fileName} in your Downloads folder.`,
+      `Exported and verified: ${safeName(fileName, markers) ?? 'the export file'} in your Downloads folder.`,
       `${chains ?? 0} ${chains === 1 ? 'ledger' : 'ledgers'}, ${(entries ?? 0).toLocaleString('en-US')} rows. The file holds no folder name and no user name.`
     ]
   }

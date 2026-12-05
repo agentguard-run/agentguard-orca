@@ -247,3 +247,9 @@ test('ids in other shapes, folded letters, invisible characters and a cut never 
   assert.equal(safeName('node server.js', MARKERS), 'node server.js')
   assert.equal(safeLabel('w'.repeat(50), MARKERS), 'w'.repeat(40))
 })
+
+test('the export line never shows a path, even if one were handed to it (Neon AG99b)', () => {
+  const out = shapeExport({ ok: true, chains: 1, entries: 5 }, '/Users/riverstone/Downloads/record.json', MARKERS)
+  assert.equal(out.lines[0], 'Exported and verified: the export file in your Downloads folder.')
+  assert.equal(shapeExport({ ok: true, chains: 1, entries: 5 }, 'agentguard-machine-record-2026-12-05-1200.json', MARKERS).lines[0], 'Exported and verified: agentguard-machine-record-2026-12-05-1200.json in your Downloads folder.')
+})
