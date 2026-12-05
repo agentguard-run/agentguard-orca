@@ -3,9 +3,14 @@
   "id": "agentguard",
   "name": "AgentGuard",
   "version": "0.1.0",
-  "description": "A sidebar panel and the worker that answers it.",
+  "description": "Shows when an agent needs you, stops a runaway process, and checks the signed record of what your agents did. Works with the AgentGuard plugin for Claude Code and Codex.",
+  "author": {
+    "name": "Dunecrest Ventures Inc.",
+    "url": "https://agentguard.run"
+  },
+  "repository": "https://github.com/agentguard-run/agentguard-orca",
   "engines": {
-    "orca": ">=1.4.246"
+    "orca": ">=1.4.248"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
@@ -15,15 +20,37 @@
       {
         "id": "agentguard",
         "title": "AgentGuard",
-        "icon": "blocks",
+        "icon": "gauge",
         "entry": "src/panel.tsx",
         "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "attend",
+        "title": "AgentGuard: go to the agent that needs you"
+      }
+    ],
+    "events": [{ "on": "agent.status.changed" }],
+    "statusBarItems": [
+      {
+        "id": "status",
+        "text": "AgentGuard",
+        "icon": "gauge",
+        "tooltip": "AgentGuard: reading status.",
+        "command": "attend"
       }
     ]
   },
   "capabilities": [
     {
-      "kind": "storage:own"
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
     }
   ]
 }

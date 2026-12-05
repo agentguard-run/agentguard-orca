@@ -1,0 +1,16 @@
+{
+  "name": "agentguard-orca",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Development tooling only. The plugin itself is described by orca-plugin.json and has no dependencies.",
+  "scripts": {
+    "types": "orca plugin types .",
+    "typecheck": "tsc -p .",
+    "test": "orca plugin test ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}
