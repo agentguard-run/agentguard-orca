@@ -8,7 +8,11 @@ For anyone who runs Claude Code or Codex agents in Orca: stops a runaway agent p
 
 Each agent card also shows its band as the AgentGuard plugin reports it: sub-agents against the limit, tokens against the session ceiling (past it, the plugin's own words: "sub-agents wait for your yes"), signed rows, and what was asked of you.
 
-Screenshots are not included in this first version. Orca can only draw a plugin panel in its desktop window, and this version was built and proven without opening that window. See "What is and is not verified".
+![The AgentGuard panel in Orca with a Claude Code agent Orca launched: its sub-agent and token limits, one signed row, matched by the session id Orca reports](media/panel-agent.png)
+
+![The AgentGuard status bar item in Orca: memory free and signed rows](media/status-bar.png)
+
+Real captures from Orca 1.4.291 on Dec 5 2026, with AgentGuard 0.7.14 for Claude Code.
 
 ## What it needs from AgentGuard
 
@@ -32,9 +36,9 @@ By the session id that Orca reports for each agent, and nothing else. When Orca 
 
 ## What is and is not verified
 
-Verified: the unit and property tests (90 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, a run of the worker's data function against a real AgentGuard 0.7.13, and the worker running inside a headless Orca runtime and answering the panel's requests with that real data.
+Verified: the unit and property tests (90 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, the panel and the status bar item in Orca's desktop window with real data, and one real agent: a Claude Code chat started in Orca ran one shell command, AgentGuard's hook in that agent signed the decision, and the panel matched the agent to its AgentGuard session by the session id Orca reported and showed its limits and that one signed row.
 
-Not verified: how the panel and status bar item look in Orca's desktop window, the "go to agent" focus, matching a real running agent to its session (Orca launches Claude Code with permission prompts switched off from the command line, so that run was not done), Codex, and a Stop against a real growing process.
+Not verified: the "go to agent" focus, Codex (not installed on the test machine), and a Stop against a real growing process.
 
 AgentGuard's percent to auto-compact is read by Claude Code itself and is not available to Orca, so it is not shown here. It stays in AgentGuard's own band in Claude Code.
 
@@ -44,7 +48,7 @@ The limits act inside Claude Code and Codex, through AgentGuard's hooks there. T
 
 Orca's documentation says: "Orca reads each repo's .claude/ and .codex/ configuration. Hooks you already have will run when Orca launches the agent."
 
-Whether that applies to AgentGuard's hooks in agents launched by Orca has not been shown by this plugin.
+On Dec 5 2026 a Claude Code agent launched from Orca's chat ran a shell command and AgentGuard signed that decision in the agent, so AgentGuard's hooks ran there. Codex agents launched by Orca have not been tried.
 
 ## Next
 
