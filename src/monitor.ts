@@ -375,7 +375,7 @@ export class Monitor {
     }
     const install = this.installs.find((item) => item.host === listing.host)
     if (!install || !install.canStop || !install.root) {
-      return refuse('Not stopped: this AgentGuard version has no stop program. Update AgentGuard.')
+      return refuse('Not stopped: this AgentGuard version has no stop program. Update AgentGuard to 0.7.13 or later.')
     }
     const armed = this.stop.armed
     // A second press sooner than a second after the first (a double click, a held key) is not

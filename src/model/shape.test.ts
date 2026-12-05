@@ -253,3 +253,8 @@ test('the export line never shows a path, even if one were handed to it (Neon AG
   assert.equal(out.lines[0], 'Exported and verified: the export file in your Downloads folder.')
   assert.equal(shapeExport({ ok: true, chains: 1, entries: 5 }, 'agentguard-machine-record-2026-12-05-1200.json', MARKERS).lines[0], 'Exported and verified: agentguard-machine-record-2026-12-05-1200.json in your Downloads folder.')
 })
+
+test('an invisible character between a letter and its accent does not hide a name (Neon AG99e)', () => {
+  assert.equal(looksPersonal('jose​́-repo', ['josé']), true)
+  assert.equal(safeLabel('jose​́-repo', ['josé']), 'a workspace')
+})

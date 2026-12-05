@@ -355,7 +355,7 @@ test('stop: an id or name that is not on the list is never passed on', async () 
 test('stop: an older AgentGuard without the stop program', async () => {
   const { monitor, stops } = await listed({ installs: [install({ canStop: false }), missing('codex')] })
   const model = await monitor.pressStop('0123456789ab', 'node server.js')
-  assert.equal(model.stop.answer?.text, 'Not stopped: this AgentGuard version has no stop program. Update AgentGuard.')
+  assert.equal(model.stop.answer?.text, 'Not stopped: this AgentGuard version has no stop program. Update AgentGuard to 0.7.13 or later.')
   assert.equal(stops().length, 0)
 })
 

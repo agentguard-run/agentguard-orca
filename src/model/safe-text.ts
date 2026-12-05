@@ -40,7 +40,8 @@ const SEPARATOR = /[\\/~]/
  * become plain ones) and invisible format characters (zero-width spaces, joiners) removed.
  */
 export function folded(text: string): string {
-  return text.normalize('NFKC').replace(/\p{Cf}/gu, '')
+  // Invisible characters go first, so one cannot keep a letter and its accent apart.
+  return text.replace(/\p{Cf}/gu, '').normalize('NFKC')
 }
 
 /** A token of 20 or more letters, digits and underscores that mixes letters and digits. */

@@ -76,3 +76,19 @@ test('the placed file is readable by this user only, on the same drive too (Neon
     clean()
   }
 })
+
+test('a copy that fails never removes a file that was already there (Neon AG99e)', () => {
+  try {
+    const from = folder()
+    const into = folder()
+    fs.writeFileSync(path.join(into, 'record.json'), 'KEEP')
+    // A folder as the source: link refuses it and the copy fails, on any drive.
+    const badSource = path.join(from, 'not-a-file')
+    fs.mkdirSync(badSource)
+    assert.equal(realExportFiles.moveNoOverwrite(badSource, into, 'record.json'), null)
+    assert.equal(fs.readFileSync(path.join(into, 'record.json'), 'utf8'), 'KEEP')
+    assert.deepEqual(fs.readdirSync(into), ['record.json'])
+  } finally {
+    clean()
+  }
+})

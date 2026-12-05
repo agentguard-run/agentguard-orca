@@ -17,6 +17,16 @@ function restrict(file: string): void {
   }
 }
 
+/** True when something, even a broken link, already has this name. */
+function taken(file: string): boolean {
+  try {
+    fs.lstatSync(file)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Removes a partial copy only if it is a plain file (never a link someone placed there). */
 function removeOurCopy(file: string): void {
   try {
@@ -54,14 +64,18 @@ export const realExportFiles: ExportFiles = {
       const candidate = attempt === 1 ? name : `${stem}-${attempt}${extension}`
       const destination = path.join(folder, candidate)
       try {
+        // The finished file is made owner-only before it gets a name in Downloads.
+        restrict(source)
         // link refuses a name that exists, so nothing is ever replaced.
         fs.linkSync(source, destination)
-        restrict(destination)
         return candidate
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'EEXIST') continue
         if (code === 'EXDEV' || code === 'EPERM' || code === 'ENOTSUP') {
+          // A name that is taken is skipped before the copy, so a failed copy can only ever
+          // remove a file it made itself.
+          if (taken(destination)) continue
           try {
             fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL)
           } catch (copyError) {
