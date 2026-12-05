@@ -265,10 +265,11 @@ test('stop: a second press after the window only arms again', async () => {
   const { d, monitor, stops } = await listed()
   await monitor.pressStop('0123456789ab', 'node server.js')
   d.clock.now += STOP_ARM_MS + 1
-  assert.equal(monitor.model().stop.armed, null)
+  // The press comes straight after the window, with no read of the model in between.
   const again = await monitor.pressStop('0123456789ab', 'node server.js')
   assert.equal(stops().length, 0)
   assert.equal(again.stop.armed?.until, d.clock.now + STOP_ARM_MS)
+  assert.equal(monitor.model().stop.answer, null)
 })
 
 test('stop: pressing another listing arms that one and sends nothing', async () => {

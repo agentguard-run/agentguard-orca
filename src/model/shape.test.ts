@@ -40,6 +40,12 @@ test('growth: an entry with a bad id, name, number or size is left off', () => {
   assert.deepEqual(shapeGrowth(fullStatus({ growth: { at: NOW, findings: bad } }), 'claude-code', NOW, MARKERS).processes, [])
 })
 
+test('growth: two entries with one id list once, so the panel never keys two buttons alike', () => {
+  const twice = [growthItem(), growthItem({ pid: 4822, name: 'python3 train.py' })]
+  const listed = shapeGrowth(fullStatus({ growth: { at: NOW, findings: twice } }), 'claude-code', NOW, MARKERS).processes
+  assert.deepEqual(listed.map((item) => item.name), ['node server.js'])
+})
+
 test('growth: at most twelve entries', () => {
   const many = Array.from({ length: 30 }, (_, index) => growthItem({ id: index.toString(16).padStart(12, '0'), pid: 100 + index }))
   assert.equal(shapeGrowth(fullStatus({ growth: { at: NOW, findings: many } }), 'claude-code', NOW, MARKERS).processes.length, 12)
