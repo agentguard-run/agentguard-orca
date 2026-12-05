@@ -82,12 +82,19 @@ async function cancel(kind: 'check' | 'export'): Promise<void> {
   }
 }
 
+let stopInFlight = false
+
 async function pressStop(item: ProcessView): Promise<void> {
+  // One press at a time: a press while the last one has no answer yet is dropped here.
+  if (stopInFlight) return
+  stopInFlight = true
   try {
     set(model, await plugin.request('stop.press', { id: item.id, name: item.name }, { timeoutMs: 20000 }))
   } catch {
     // No answer from the worker: what happened is not known, and the next refresh says so.
     await load(true)
+  } finally {
+    stopInFlight = false
   }
 }
 
@@ -106,8 +113,23 @@ async function goTo(agent: AgentView): Promise<void> {
   try {
     await plugin.request('agent.focus', { key: agent.key }, { timeoutMs: 5000 })
   } catch {
-    /* Orca could not show it: the panel stays as it is */
+    set(failed, true)
   }
+}
+
+function workerFailed(): OrcaNode {
+  return (
+    <Callout title="The panel's worker did not answer">
+      <Stack gap="xs">
+        <Text size="sm">The last action got no answer, so it may not have happened. Press Refresh. If it keeps failing, turn the AgentGuard plugin off and on in Orca's plugin settings. The limits still act in Claude Code and Codex.</Text>
+        <Row>
+          <Button size="sm" variant="outline" icon="refresh" onPress={() => void load(true)}>
+            Refresh
+          </Button>
+        </Row>
+      </Stack>
+    </Callout>
+  )
 }
 
 /** Runs once before the first render; what it pushes to `subscriptions` ends with the panel. */
@@ -154,6 +176,7 @@ const AGENT_STATE: Record<AgentView['state'], string> = { working: 'working', bl
 
 const AGENT_NOTE: Record<NonNullable<AgentView['note']>, string> = {
   no_session_id: 'Orca has not reported a session id for this agent yet, so no band is shown.',
+  shared_session_id: 'Another agent in Orca reports the same session id, so no band is shown for either.',
   not_installed: 'AgentGuard is not installed for this agent host.',
   not_seen: 'AgentGuard has no record of this session yet. It appears after the first tool call it checks.',
   not_available: 'The AgentGuard status program did not answer in time. Not available.'
@@ -298,7 +321,7 @@ function memorySection(current: PanelModel): OrcaNode {
       <Heading level={2}>Memory held under your agent sessions</Heading>
       {current.watch === 'not_available' ? (
         <Text size="sm" muted>
-          This AgentGuard version has no memory watch. Update AgentGuard to get it.
+          This AgentGuard version has no memory watch. Update AgentGuard to 0.7.13 or later to get it.
         </Text>
       ) : current.watch === 'off' ? (
         <Text size="sm" muted>
@@ -455,7 +478,7 @@ function installsSection(current: PanelModel): OrcaNode {
       <KeyValue label="AgentGuard by agent host" items={items} />
       {noReader.map((install) => (
         <Text key={'old-' + install.host} size="xs" muted>
-          The AgentGuard installed for {HOST[install.host]} has no status reader. Update it to see its status here.
+          The AgentGuard installed for {HOST[install.host]} has no status reader. Update it to 0.7.13 or later to see its status here.
         </Text>
       ))}
       {unread
@@ -520,9 +543,7 @@ export default function Panel() {
       <Stack gap="md">
         <Heading>AgentGuard</Heading>
         {read(failed) ? (
-          <Callout title="Status not available">
-            <Text size="sm">The AgentGuard panel could not reach its worker. The limits still act in Claude Code and Codex.</Text>
-          </Callout>
+          workerFailed()
         ) : (
           <Row gap="xs" align="center">
             <Spinner label="Reading AgentGuard's status" labelHidden />
@@ -543,6 +564,7 @@ export default function Panel() {
         {stateBadge(current)}
       </Row>
       {needsYou(current)}
+      {read(failed) ? workerFailed() : null}
       {current.state === 'unavailable' ? (
         current.installs.some((install) => install.installed && install.canStatus) ? (
           <Callout title="Status not available">
@@ -550,7 +572,7 @@ export default function Panel() {
           </Callout>
         ) : (
           <Callout title="Update AgentGuard">
-            <Text size="sm">The AgentGuard installed here is from before its status reader, so there is nothing to show yet. Its limits still act in Claude Code and Codex.</Text>
+            <Text size="sm">The AgentGuard installed here is from before its status reader, so there is nothing to show yet. Update it to 0.7.13 or later. Its limits still act in Claude Code and Codex.</Text>
           </Callout>
         )
       ) : null}

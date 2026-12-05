@@ -1,11 +1,11 @@
 // The plugin's worker. Orca starts it when the plugin is enabled and keeps it running for the
 // status bar item. It reads the AgentGuard plugin installed for Claude Code and Codex through that
 // plugin's own programs, and asks Orca which agents are running. It opens no network connection.
-import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { MIN_GAP_MS, REFRESH_MS } from './constants.ts'
+import { copyToClipboard } from './agentguard/clipboard.ts'
 import { realExportFiles } from './agentguard/export-files.ts'
 import { locateInstalls } from './agentguard/locate.ts'
 import { runNode } from './agentguard/run.ts'
@@ -81,28 +81,6 @@ async function focus(orca: OrcaWorkerApi, agent: OrcaAgent): Promise<boolean> {
   return false
 }
 
-/** Puts one fixed install command on the clipboard with the system's own clipboard program. */
-function copy(text: string): Promise<boolean> {
-  const programs: [string, string[]][] =
-    process.platform === 'darwin' ? [['pbcopy', []]] : process.platform === 'win32' ? [['clip', []]] : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']]]
-  const attempt = (index: number): Promise<boolean> =>
-    new Promise((resolve) => {
-      if (index >= programs.length) return resolve(false)
-      const [program, args] = programs[index]
-      try {
-        const child = execFile(program, args, { timeout: 2000, windowsHide: true }, (error) => {
-          if (error) attempt(index + 1).then(resolve)
-          else resolve(true)
-        })
-        child.stdin?.on('error', () => {})
-        child.stdin?.end(text)
-      } catch {
-        attempt(index + 1).then(resolve)
-      }
-    })
-  return attempt(0)
-}
-
 type Running = { monitor: Monitor; timers: Set<ReturnType<typeof setTimeout>>; state: { stopped: boolean } }
 let active: Running | null = null
 
@@ -126,7 +104,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     locate: () => locateInstalls(),
     listAgents: () => listAgents(orca),
     focus: (agent) => focus(orca, agent),
-    copy,
+    copy: copyToClipboard,
     files: realExportFiles,
     now: Date.now,
     markers: personMarkers(),

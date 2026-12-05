@@ -8,6 +8,24 @@ import type { ExportFiles } from '../monitor.ts'
 
 const PREFIX = 'agentguard-orca-export-'
 
+/** Owner read and write only. Some drives (exFAT, network shares) refuse modes; the file stays. */
+function restrict(file: string): void {
+  try {
+    fs.chmodSync(file, 0o600)
+  } catch {
+    // The copy is complete; a drive that cannot hold modes keeps its own.
+  }
+}
+
+/** Removes a partial copy only if it is a plain file (never a link someone placed there). */
+function removeOurCopy(file: string): void {
+  try {
+    if (fs.lstatSync(file).isFile()) fs.unlinkSync(file)
+  } catch {
+    // Nothing was created.
+  }
+}
+
 export const realExportFiles: ExportFiles = {
   downloadsFolder() {
     const folder = path.join(os.homedir(), 'Downloads')
@@ -38,6 +56,7 @@ export const realExportFiles: ExportFiles = {
       try {
         // link refuses a name that exists, so nothing is ever replaced.
         fs.linkSync(source, destination)
+        restrict(destination)
         return candidate
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
@@ -45,12 +64,14 @@ export const realExportFiles: ExportFiles = {
         if (code === 'EXDEV' || code === 'EPERM' || code === 'ENOTSUP') {
           try {
             fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL)
-            fs.chmodSync(destination, 0o600)
-            return candidate
           } catch (copyError) {
             if ((copyError as NodeJS.ErrnoException).code === 'EEXIST') continue
+            // A copy that failed part way leaves nothing behind under our name.
+            removeOurCopy(destination)
             return null
           }
+          restrict(destination)
+          return candidate
         }
         return null
       }

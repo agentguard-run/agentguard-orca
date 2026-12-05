@@ -32,13 +32,38 @@ function readHome(): string | null {
 }
 
 const LONG_HEX = /[a-f0-9]{32,}/i
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 const SEPARATOR = /[\\/~]/
+
+/**
+ * The text as it would be compared: compatibility forms folded (fullwidth letters and slashes
+ * become plain ones) and invisible format characters (zero-width spaces, joiners) removed.
+ */
+export function folded(text: string): string {
+  return text.normalize('NFKC').replace(/\p{Cf}/gu, '')
+}
+
+/** A token of 20 or more letters, digits and underscores that mixes letters and digits. */
+function hasLongToken(text: string): boolean {
+  for (const token of text.match(/[A-Za-z0-9_]{20,}/g) ?? []) {
+    if (/[0-9]/.test(token) && /[A-Za-z]/.test(token)) return true
+  }
+  return false
+}
 
 /** True when the text could carry a path, the person's name or a long id. */
 export function looksPersonal(text: string, markers: readonly string[]): boolean {
-  if (SEPARATOR.test(text) || LONG_HEX.test(text)) return true
-  const lower = text.toLowerCase()
-  return markers.some((marker) => lower.includes(marker))
+  const plain = folded(text)
+  if (SEPARATOR.test(plain) || LONG_HEX.test(plain) || UUID.test(plain) || hasLongToken(plain)) return true
+  // An id split by spaces, dots, colons, dashes or underscores is still an id.
+  if (LONG_HEX.test(plain.replace(/[\s._:-]/g, ''))) return true
+  const lower = plain.toLowerCase()
+  const squeezed = lower.replace(/[\s._-]+/g, '')
+  return markers.some((marker) => {
+    const mark = folded(marker).toLowerCase()
+    const markSqueezed = mark.replace(/[\s._-]+/g, '')
+    return lower.includes(mark) || (markSqueezed.length >= 3 && squeezed.includes(markSqueezed))
+  })
 }
 
 /** A process name exactly as the plugin lists it (its own short name), or null. */
@@ -53,25 +78,27 @@ export function safeName(value: unknown, markers: readonly string[]): string | n
 /** A sentence the plugin answered with (a stop reason, for example), or null. */
 export function safeWords(value: unknown, markers: readonly string[], max = 200): string | null {
   if (typeof value !== 'string') return null
-  const text = value.replace(/\s+/g, ' ').trim().slice(0, max)
+  const whole = value.replace(/\s+/g, ' ').trim()
+  // The whole answer is judged before it is shortened, so a cut cannot hide part of an id or name.
+  if (!whole || looksPersonal(whole, markers)) return null
+  const text = whole.slice(0, max).trim()
   if (!text || !/^[A-Za-z0-9 .,:;'()?!-]+$/.test(text) || /-{2}/.test(text)) return null
-  return looksPersonal(text, markers) ? null : text
+  return text
 }
 
 /** A workspace name Orca already shows. Anything doubtful becomes a plain word. */
 export function safeLabel(value: unknown, markers: readonly string[], fallback = 'a workspace'): string {
   if (typeof value !== 'string') return fallback
-  // A name with a separator could be a path: it is not shown at all.
-  if (SEPARATOR.test(value) || LONG_HEX.test(value)) return fallback
-  const text = value
+  // A name with a separator could be a path, and one with an id or the person's name is not
+  // shown: judged on the whole name, folded, before anything is tidied or shortened.
+  if (looksPersonal(value, markers)) return fallback
+  const whole = folded(value)
     .replace(/[^\p{L}\p{N} ._+@#-]/gu, ' ')
     .replace(/-{2,}/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 40)
-    .trim()
-  if (!text || looksPersonal(text, markers)) return fallback
-  return text
+  if (!whole || looksPersonal(whole, markers)) return fallback
+  return whole.slice(0, 40).trim()
 }
 
 /** A plugin version such as 0.7.13, or null. */

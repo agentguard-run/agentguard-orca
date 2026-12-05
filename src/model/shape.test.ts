@@ -222,3 +222,28 @@ test('safe text: the checks themselves', () => {
   assert.ok(compareVersions('0.7.13', '0.7.13') === 0)
   assert.ok(compareVersions('1.0.0', '0.99.99') > 0)
 })
+
+test('ids in other shapes, folded letters, invisible characters and a cut never let an id or a name through (Neon AG99b)', () => {
+  const uuid = '550e8400-e29b-41d4-a716-446655440000'
+  assert.equal(safeWords(`session ${uuid} failed`, MARKERS), null)
+  assert.equal(safeName(uuid, MARKERS), null)
+  assert.equal(safeLabel('ses_01J9X8Z7Q6W5E4R3T2Y1U0I9O8ABCDEF', MARKERS), 'a workspace')
+  assert.equal(safeWords('id 0123 4567 89ab cdef 0123 4567 89ab cdef', MARKERS), null)
+  // Fullwidth letters and slashes fold to plain ones; a zero-width space does not split a name.
+  assert.equal(safeLabel('\uFF52\uFF49\uFF56\uFF45\uFF52\uFF53\uFF54\uFF4F\uFF4E\uFF45-repo', MARKERS), 'a workspace')
+  assert.equal(safeLabel('river\u200bstone-repo', MARKERS), 'a workspace')
+  assert.equal(safeLabel('C:\uFF3CProjects\uFF3CSecret', MARKERS), 'a workspace')
+  assert.equal(safeLabel('\uFF0Fopt\uFF0Fsecret', MARKERS), 'a workspace')
+  // A name or an id cut at the length limit is judged whole first.
+  assert.equal(safeLabel('a'.repeat(35) + 'riverstone', MARKERS), 'a workspace')
+  assert.equal(safeWords('a'.repeat(175) + ' 0123456789abcdef0123456789abcdef', MARKERS), null)
+  // A name written with underscores is the same name.
+  assert.equal(looksPersonal('failed_for_river_stone', MARKERS), true)
+  assert.equal(reasonWords('failed_for_river_stone', MARKERS), 'the plugin gave a reason this panel cannot show')
+  assert.equal(reasonWords('failed_for_john_doe', ['john doe']), 'the plugin gave a reason this panel cannot show')
+  // Ordinary words still pass.
+  assert.equal(safeLabel('checkout-flow', MARKERS), 'checkout-flow')
+  assert.equal(safeWords('The process already exited.', MARKERS), 'The process already exited.')
+  assert.equal(safeName('node server.js', MARKERS), 'node server.js')
+  assert.equal(safeLabel('w'.repeat(50), MARKERS), 'w'.repeat(40))
+})

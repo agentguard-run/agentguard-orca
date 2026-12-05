@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "agentguard",
   "name": "AgentGuard",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shows when an agent needs you, stops a runaway process, and checks the signed record of what your agents did. Works with the AgentGuard plugin for Claude Code and Codex.",
   "author": {
     "name": "Dunecrest Ventures Inc.",

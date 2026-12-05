@@ -62,3 +62,17 @@ test('free space is read, and a missing folder is not a number', () => {
     clean()
   }
 })
+
+test('the placed file is readable by this user only, on the same drive too (Neon AG99a)', () => {
+  try {
+    const from = folder()
+    const into = folder()
+    const source = path.join(from, 'made.json')
+    fs.writeFileSync(source, 'NEW', { mode: 0o644 })
+    const name = realExportFiles.moveNoOverwrite(source, into, 'record.json')
+    assert.equal(name, 'record.json')
+    assert.equal(fs.statSync(path.join(into, 'record.json')).mode & 0o777, 0o600)
+  } finally {
+    clean()
+  }
+})

@@ -1,9 +1,9 @@
 # AgentGuard® for Orca
 
-For anyone who runs Claude Code or Codex agents in Orca: stops a runaway agent process and keeps a signed record of what your agents did, inside Orca. It does not just display numbers. It lets you act on them.
+For anyone who runs Claude Code or Codex agents in Orca: shows each agent's AgentGuard limits, asks a runaway process to quit when you press Stop twice, and checks and exports the signed record AgentGuard keeps of what your agents did. It does not just display numbers. It lets you act on them.
 
 - **Needs you first.** When AgentGuard holds a sub-agent launch for your yes, or a session is past its token ceiling, the status bar item and the top of the panel name the workspace (never a path) in one accent colour. The command "AgentGuard: go to the agent that needs you" shows that agent's terminal.
-- **Stop a growing process.** The memory watch lists the processes it names (name, size, growing or holding). Press Stop twice, the second time within ten seconds and on the same listing, and the AgentGuard plugin's own stop program asks that one process to quit. The panel never signals a process itself.
+- **Stop a growing process.** The memory watch lists the processes it names (name, process number, size, growing or holding). Press Stop twice, the second time at least a second and at most ten seconds after the first, on the same listing, and the AgentGuard plugin's own stop program asks that one process to quit. Nothing stronger is sent: if it stays, close it yourself. The panel never signals a process itself.
 - **Check and export the record.** "Check the record" runs the plugin's own check of every signed row in the background (this can take several minutes on a long record) and can be cancelled. "Export the record" writes the plugin's free export file and never replaces a file.
 
 Each agent card also shows its band as the AgentGuard plugin reports it: sub-agents against the limit, tokens against the session ceiling (past it, the plugin's own words: "sub-agents wait for your yes"), signed rows, and what was asked of you.
@@ -27,7 +27,7 @@ It is a full-access ("trusted worker") plugin because it runs AgentGuard's own p
 - **agent:read**: lists the Claude Code and Codex agents Orca is running, with their state and the session id Orca reports, so each agent can be matched to its AgentGuard session. Titles and prompts are never read.
 - **workspace:read**: reads the workspace names Orca already shows, so the panel can say which workspace needs you. Paths are never shown.
 - **workspace:write**: shows an agent's terminal or workspace when you press "Go to agent" or the status bar item. It is used for nothing else.
-- It also runs, with `node`, only these programs from the AgentGuard plugin you installed: `runtime/mod-status.cjs` (read-only status), `runtime/growth-stop.cjs` (the stop, given an opaque id and the shown name, never a process number), `runtime/mcp.cjs` through a small reader of its own (today's counts and the record check), and `runtime/verify.cjs` (the export). It copies one of the plugin's install commands to the clipboard only when you press Copy.
+- It also runs, with `node`, only these programs from the AgentGuard plugin you installed: `runtime/mod-status.cjs` (read-only status), `runtime/growth-stop.cjs` (the stop, given an opaque id and the shown name, never a process number), `runtime/mcp.cjs` through a small reader of its own (today's counts and the record check), and `runtime/verify.cjs` (the export). It copies one of the plugin's install commands to the clipboard only when you press Copy, with the system's own clipboard program (`/usr/bin/pbcopy` on macOS, `clip.exe` in the Windows system folder, `wl-copy` or `xclip` on Linux).
 - The export is written to your Downloads folder under a clear name (`agentguard-machine-record-<date>-<time>.json`), only when you press Export, after the plugin verified it. It is made first in a private temporary folder and moved without replacing any file. A real record is far larger than what Orca's save dialog can take from a panel, so the save dialog is not used.
 
 ## How agents are matched
@@ -36,7 +36,7 @@ By the session id that Orca reports for each agent, and nothing else. When Orca 
 
 ## What is and is not verified
 
-Verified: the unit and property tests (90 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, the panel and the status bar item in Orca's desktop window with real data, and one real agent: a Claude Code chat started in Orca ran one shell command, AgentGuard's hook in that agent signed the decision, and the panel matched the agent to its AgentGuard session by the session id Orca reported and showed its limits and that one signed row.
+Verified: the unit and property tests (98 tests, including 1,200 generated hostile answers that must never put a path, a user name, a home folder name or a long id on the panel or the bar), type checking, `orca plugin validate`, `check` and `inspect`, the panel and the status bar item in Orca's desktop window with real data, and one real agent: a Claude Code chat started in Orca ran one shell command, AgentGuard's hook in that agent signed the decision, and the panel matched the agent to its AgentGuard session by the session id Orca reported and showed its limits and that one signed row.
 
 Not verified: the "go to agent" focus, Codex (not installed on the test machine), and a Stop against a real growing process.
 

@@ -11,6 +11,7 @@ import {
   PANEL_CALL_MS,
   PANEL_LEASE_MS,
   STALE_MS,
+  STOP_MIN_GAP_MS,
   STOP_ARM_MS,
   STOP_CALL_MS,
   TODAY_EVERY_MS
@@ -239,10 +240,18 @@ export class Monitor {
     const rank = (agent: OrcaAgent) => (agent.state === 'blocked' || agent.state === 'waiting' ? 0 : agent.state === 'done' ? 2 : 1)
     const shown = [...orca.agents].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_AGENTS)
     const agentStatus = new Map<OrcaAgent, unknown>()
+    // A session id that more than one agent reports cannot say which agent it belongs to, so
+    // neither of them gets a band.
+    const sessionCount = new Map<string, number>()
+    for (const agent of orca.agents) {
+      if (typeof agent.sessionId === 'string') sessionCount.set(agent.sessionId, (sessionCount.get(agent.sessionId) ?? 0) + 1)
+    }
+    const uniqueSession = (agent: OrcaAgent): boolean =>
+      typeof agent.sessionId === 'string' && SESSION_ID.test(agent.sessionId) && sessionCount.get(agent.sessionId) === 1
     for (const agent of shown) {
       const install = byHost.get(agent.kind)
       const session = agent.sessionId
-      if (!install || !install.installed || !install.canStatus || typeof session !== 'string' || !SESSION_ID.test(session)) continue
+      if (!install || !install.installed || !install.canStatus || typeof session !== 'string' || !uniqueSession(agent)) continue
       tasks.push(async () => {
         agentStatus.set(agent, await this.status(install, session, BAR_CALL_MS))
       })
@@ -312,6 +321,7 @@ export class Monitor {
         agent: agent.kind,
         state: agent.state,
         hasSessionId: typeof agent.sessionId === 'string' && SESSION_ID.test(agent.sessionId),
+        sharedSessionId: typeof agent.sessionId === 'string' && SESSION_ID.test(agent.sessionId) && !uniqueSession(agent),
         hostInstalled: Boolean(install && install.installed && install.canStatus),
         canFocus: agent.terminalId !== null || agent.workspaceId !== null,
         status: agentStatus.get(agent) ?? null
@@ -365,6 +375,11 @@ export class Monitor {
       return refuse('Not stopped: this AgentGuard version has no stop program. Update AgentGuard.')
     }
     const armed = this.stop.armed
+    // A second press sooner than a second after the first (a double click, a held key) is not
+    // a decision: it is ignored and the Stop line stays armed for a deliberate press.
+    if (armed && armed.id === listing.id && armed.name === listing.name && now <= armed.until && now < armed.until - STOP_ARM_MS + STOP_MIN_GAP_MS) {
+      return this.model()
+    }
     if (!armed || armed.id !== listing.id || armed.name !== listing.name || now > armed.until) {
       this.stop = { armed: { id: listing.id, name: listing.name, until: now + STOP_ARM_MS }, sending: false, answer: null }
       const setTimer = this.deps.setTimer ?? defaultTimer

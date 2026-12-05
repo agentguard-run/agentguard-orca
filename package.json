@@ -1,7 +1,7 @@
 {
   "name": "agentguard-orca",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Development tooling only. The plugin itself is described by orca-plugin.json and has no dependencies.",
   "scripts": {

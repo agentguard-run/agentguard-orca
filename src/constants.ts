@@ -30,6 +30,8 @@ export const PANEL_LEASE_MS = 45_000
 export const TODAY_EVERY_MS = 60_000
 /** A second press of Stop sends only within this window after the first. */
 export const STOP_ARM_MS = 10_000
+/** The second press of a Stop counts only a second or more after the first. */
+export const STOP_MIN_GAP_MS = 1_000
 /** A list older than this cannot be acted on. */
 export const STALE_MS = 45_000
 /** The plugin's own stop program waits six seconds for its worker; it gets ten here, as in its pane. */

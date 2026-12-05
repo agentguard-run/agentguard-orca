@@ -2,7 +2,7 @@
 // absent or failing, the stop flow, the record jobs, and the rule that nothing about a person
 // reaches the model.
 import { assert, test } from 'orca/testing'
-import { STOP_ARM_MS, TODAY_EVERY_MS } from './constants.ts'
+import { STOP_ARM_MS, STOP_MIN_GAP_MS, TODAY_EVERY_MS } from './constants.ts'
 import { Monitor } from './monitor.ts'
 import { NOW, agent, checkReport, deps, finished, fullStatus, growthItem, install, machineStatus, missing, notStarted, timedOut } from './testing/fixtures.ts'
 import { assertNothingPersonal, generator, nasty, poison } from './testing/hostile.ts'
@@ -261,6 +261,20 @@ test('stop: the first press arms, the second on the same listing sends through t
   assert.equal(second.stop.armed, null)
 })
 
+test('stop: a second press sooner than a second after the first (a double click, a held key) sends nothing and stays armed', async () => {
+  const { d, monitor, stops } = await listed()
+  await monitor.pressStop('0123456789ab', 'node server.js')
+  for (const step of [0, 50, 400, 949]) {
+    d.clock.now = NOW + step
+    const model = await monitor.pressStop('0123456789ab', 'node server.js')
+    assert.equal(stops().length, 0)
+    assert.equal(model.stop.armed?.until, NOW + STOP_ARM_MS, 'the first arming stands')
+  }
+  d.clock.now = NOW + STOP_MIN_GAP_MS
+  await monitor.pressStop('0123456789ab', 'node server.js')
+  assert.equal(stops().length, 1)
+})
+
 test('stop: a second press after the window only arms again', async () => {
   const { d, monitor, stops } = await listed()
   await monitor.pressStop('0123456789ab', 'node server.js')
@@ -362,20 +376,23 @@ test('stop: every answer of the plugin is shown, and no answer is "not known"', 
     [finished('garbage'), 'unknown', 'The request did not finish. The process may or may not have been asked to stop: look at the list again.']
   ]
   for (const [result, tone, text] of answers) {
-    const { monitor } = await listed({ answers: { stop: () => result as never } })
+    const { d, monitor } = await listed({ answers: { stop: () => result as never } })
     await monitor.pressStop('0123456789ab', 'node server.js')
+    d.clock.now += STOP_MIN_GAP_MS
     const model = await monitor.pressStop('0123456789ab', 'node server.js')
     assert.deepEqual(model.stop.answer, { tone, text })
   }
-  const { monitor } = await listed({ answers: { stop: () => { throw new Error('boom') } } })
+  const { d, monitor } = await listed({ answers: { stop: () => { throw new Error('boom') } } })
   await monitor.pressStop('0123456789ab', 'node server.js')
+  d.clock.now += STOP_MIN_GAP_MS
   assert.equal((await monitor.pressStop('0123456789ab', 'node server.js')).stop.answer?.tone, 'unknown')
 })
 
 test('stop: a press while a request is in flight does nothing', async () => {
   let release: (value: unknown) => void = () => {}
-  const { monitor, stops } = await listed({ answers: { stop: () => new Promise((resolve) => { release = () => resolve(finished({ ok: true, outcome: 'sent', name: 'node server.js' })) }) as never } })
+  const { d, monitor, stops } = await listed({ answers: { stop: () => new Promise((resolve) => { release = () => resolve(finished({ ok: true, outcome: 'sent', name: 'node server.js' })) }) as never } })
   await monitor.pressStop('0123456789ab', 'node server.js')
+  d.clock.now += STOP_MIN_GAP_MS
   const sending = monitor.pressStop('0123456789ab', 'node server.js')
   await settle()
   assert.equal(monitor.model().stop.sending, true)
@@ -518,6 +535,7 @@ test('property: across 1,200 generated answers, nothing about a person reaches t
     const model = await monitor.refresh()
     for (const item of model.processes.slice(0, 1)) {
       await monitor.pressStop(item.id, item.name)
+      d.clock.now += STOP_MIN_GAP_MS
       await monitor.pressStop(item.id, item.name)
       shownNames++
     }
@@ -539,4 +557,15 @@ test('pacing: nothing is read faster than every 15 seconds', async () => {
   const { MIN_GAP_MS, REFRESH_MS } = await import('./constants.ts')
   assert.ok(REFRESH_MS >= 15_000, 'the bar refresh')
   assert.ok(MIN_GAP_MS >= 15_000, 'an event or a Refresh press')
+})
+
+test('two agents reporting the same session id: neither gets a band, and the session is not read for them', async () => {
+  const d = deps({
+    installs: [install(), missing('codex')],
+    agents: { scope: 'all', agents: [agent({ workspaceName: 'one', sessionId: 'session-same' }), agent({ workspaceName: 'two', sessionId: 'session-same' }), agent({ workspaceName: 'three', sessionId: 'session-own' })], other: 0 },
+    answers: { status: () => finished(fullStatus()) }
+  })
+  const model = await new Monitor(d).refresh()
+  assert.deepEqual(model.agents.map((item) => [item.workspace, item.note]), [['one', 'shared_session_id'], ['two', 'shared_session_id'], ['three', null]])
+  assert.ok(!d.calls.some((call) => call.args.includes('session-same')))
 })

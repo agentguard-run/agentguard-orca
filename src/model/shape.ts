@@ -305,6 +305,8 @@ export type RawAgent = {
   agent: 'claude-code' | 'codex'
   state: unknown
   hasSessionId: boolean
+  /** Another agent reports the same session id, so the band cannot be placed. */
+  sharedSessionId?: boolean
   hostInstalled: boolean
   canFocus: boolean
   /** What the status program printed for this agent's session, or null when it did not answer. */
@@ -322,6 +324,7 @@ export function shapeAgent(raw: RawAgent, index: number, markers: readonly strin
   } as const
   if (!raw.hostInstalled) return { ...base, band: null, note: 'not_installed', needsYou: null }
   if (!raw.hasSessionId) return { ...base, band: null, note: 'no_session_id', needsYou: null }
+  if (raw.sharedSessionId) return { ...base, band: null, note: 'shared_session_id', needsYou: null }
   const shaped = shapeBand(raw.status)
   if (!shaped.read) return { ...base, band: null, note: 'not_available', needsYou: null }
   if (!shaped.band) return { ...base, band: null, note: 'not_seen', needsYou: null }

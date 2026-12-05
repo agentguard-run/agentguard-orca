@@ -69,7 +69,7 @@ export type AgentView = {
   state: 'working' | 'blocked' | 'waiting' | 'done'
   band: BandView | null
   /** Why there is no band, in fixed words. */
-  note: 'no_session_id' | 'not_installed' | 'not_seen' | 'not_available' | null
+  note: 'no_session_id' | 'shared_session_id' | 'not_installed' | 'not_seen' | 'not_available' | null
   needsYou: 'launch_waiting' | 'past_limit' | null
   canFocus: boolean
 }

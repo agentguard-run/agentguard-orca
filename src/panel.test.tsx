@@ -106,6 +106,10 @@ test('a process growing: listed as the plugin reports it, with a Stop that takes
   // The panel sends the listing's id and shown name, and nothing else.
   assert.deepEqual(requests(host).at(-1), ['stop.press', { id: '0123456789ab', name: 'node server.js' }])
   assert.equal(d.calls.filter((call) => call.args[0].endsWith('growth-stop.cjs')).length, 0)
+  // A second press straight away (a double click) is not a decision: nothing is sent.
+  await view.press({ type: 'Button', text: 'Press again to stop node server.js' })
+  assert.equal(d.calls.filter((call) => call.args[0].endsWith('growth-stop.cjs')).length, 0)
+  d.clock.now += 1000
   await view.press({ type: 'Button', text: 'Press again to stop node server.js' })
   assert.equal(d.calls.filter((call) => call.args[0].endsWith('growth-stop.cjs')).length, 1)
   assert.ok(drawn(view.tree()).includes('Asked node server.js to stop.'))
@@ -137,7 +141,9 @@ test('status not available: says so and shows no reading', async () => {
 test('the worker not answering at all', async () => {
   const host = mockHost({ requests: {} })
   const view = await mount(panel, { host })
-  assert.equal(view.find({ type: 'Callout' })?.props.title, 'Status not available')
+  // Says what may have happened and gives a way to try again (Neon AG99c): never a dead end.
+  assert.equal(view.find({ type: 'Callout' })?.props.title, "The panel's worker did not answer")
+  assert.ok(view.find({ type: 'Button', text: 'Refresh' }))
   await view.unmount()
 })
 
