@@ -487,6 +487,10 @@ export class Monitor {
         else if (!result.finished) this.export = { ...this.export, state: 'failed', finishedAt, ok: false, lines: ['The export could not start. Is node on your PATH?'] }
         else {
           const answer = parseJsonLine(result.stdout)
+          if (answer && answer.ok === true && result.exitCode !== 0) {
+            this.export = { ...this.export, state: 'failed', finishedAt, ok: false, lines: ['Not exported: the plugin could not finish. Nothing was written.'] }
+            return
+          }
           let saved: string | null = null
           if (answer && answer.ok === true && result.exitCode === 0) {
             try {
@@ -500,7 +504,8 @@ export class Monitor {
             }
           }
           const shaped = shapeExport(answer, saved ?? name, this.deps.markers)
-          this.export = { ...this.export, state: 'done', finishedAt, ok: shaped.ok && saved !== null, lines: shaped.lines }
+          const ok = shaped.ok && saved !== null
+          this.export = { ...this.export, state: ok ? 'done' : 'failed', finishedAt, ok, lines: shaped.lines }
         }
       })
       .catch(() => {

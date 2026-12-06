@@ -506,6 +506,50 @@ test('record export: refused by the plugin, cancelled, low disk, no place to put
   assert.deepEqual([five.model().record.export.state, five.model().record.export.lines[0]], ['cancelled', 'Cancelled. Nothing was written.'])
   // The private folder, with whatever partial file the plugin left, is removed.
   assert.deepEqual(cancelled.files.removed, ['/fixture-tmp/agentguard-orca-export-abc'])
+
+  // Non-zero exit code with ok:true JSON must fail and never report an export to Downloads.
+  const badExit = deps({ answers: { exported: () => finished({ ok: true, chains: 2, entries: 9 }, 1) } })
+  const six = new Monitor(badExit)
+  await six.refresh()
+  six.startExport()
+  await settle()
+  assert.equal(six.model().record.export.ok, false)
+  assert.equal(six.model().record.export.state, 'failed')
+  assert.equal(six.model().record.export.lines[0], 'Not exported: the plugin could not finish. Nothing was written.')
+  assert.deepEqual(badExit.files.moved, [])
+})
+
+test('record export: refused by the plugin with exit code 0 ends in failed state and keeps the plugin\'s own lines', async () => {
+  const unverified = deps({
+    answers: {
+      exported: () => finished({ ok: false, reason: 'machine_record_not_verified', verification: { ok: false, reason: 'chain_invalid' } }, 0)
+    }
+  })
+  const first = new Monitor(unverified)
+  await first.refresh()
+  first.startExport()
+  await settle()
+  const firstExport = first.model().record.export
+  assert.equal(firstExport.state, 'failed')
+  assert.equal(firstExport.ok, false)
+  assert.deepEqual(firstExport.lines, ['Not exported: the record did not verify, so nothing was exported. Nothing was written.'])
+  assert.deepEqual(unverified.files.moved, [])
+  assert.deepEqual(unverified.files.removed, ['/fixture-tmp/agentguard-orca-export-abc'])
+
+  const changed = deps({
+    answers: {
+      exported: () => finished({ ok: false, reason: 'chain_changed_during_export' }, 0)
+    }
+  })
+  const second = new Monitor(changed)
+  await second.refresh()
+  second.startExport()
+  await settle()
+  const secondExport = second.model().record.export
+  assert.equal(secondExport.state, 'failed')
+  assert.equal(secondExport.ok, false)
+  assert.deepEqual(secondExport.lines, ['Not exported: a ledger changed while it was being written out. Try again. Nothing was written.'])
+  assert.deepEqual(changed.files.moved, [])
 })
 
 // Nothing about a person reaches the model

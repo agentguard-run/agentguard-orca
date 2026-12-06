@@ -396,8 +396,9 @@ function todaySection(current: PanelModel): OrcaNode {
 }
 
 function jobLines(job: JobView): OrcaNode {
+  const firstTone = job.state === 'done' ? (job.ok ? 'success' : 'warning') : job.state === 'failed' ? 'warning' : 'neutral'
   return job.lines.map((line, index) => (
-    <Text key={index} size="sm" tone={index === 0 && job.state === 'done' ? (job.ok ? 'success' : 'warning') : 'neutral'}>
+    <Text key={index} size="sm" tone={index === 0 ? firstTone : 'neutral'}>
       {line}
     </Text>
   ))

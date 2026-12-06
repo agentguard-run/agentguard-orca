@@ -5,7 +5,7 @@ import { INSTALL_COMMANDS, ORCA_HOOKS_SENTENCE } from './constants.ts'
 import { Monitor } from './monitor.ts'
 import * as panel from './panel'
 import type { PanelModel } from './protocol.ts'
-import { NOW, agent, checkReport, deps, finished, fullStatus, growthItem, install, machineStatus } from './testing/fixtures.ts'
+import { NOW, agent, checkReport, deps, finished, fullStatus, growthItem, install, machineStatus, notStarted } from './testing/fixtures.ts'
 import { FORBIDDEN, generator, nasty, poison } from './testing/hostile.ts'
 import { SCENARIOS } from './testing/scenarios.ts'
 
@@ -165,6 +165,40 @@ test('the record: both buttons with 0.7.13, only the update line before it', asy
   assert.equal(older.view.find({ type: 'Button', text: 'Export the record' }), null)
   assert.ok(drawn(older.view.tree()).includes('Update AgentGuard to 0.7.13 to check or export the record from here.'))
   await older.view.unmount()
+})
+
+test('the record: a finished job uses success, a failed or refused job uses warning, and cancelled stays neutral', async () => {
+  const { view } = await open(await SCENARIOS.recordChecked())
+  assert.equal(view.find({ type: 'Text', text: 'Verified: 2 ledgers, 433,300 rows. Every signature and every link checked.' })?.props.tone, 'success')
+  assert.equal(view.find({ type: 'Text', text: 'Claude Code: 300,100 decisions.' })?.props.tone, 'neutral')
+  assert.equal(view.find({ type: 'Text', text: /^Exported and verified: agentguard-machine-record-/ })?.props.tone, 'success')
+  assert.equal(view.find({ type: 'Text', text: '2 ledgers, 433,300 rows. The file holds no folder name and no user name.' })?.props.tone, 'neutral')
+
+  const refusedMonitor = new Monitor(deps({ answers: { check: () => notStarted(), exported: () => finished({ ok: false, reason: 'machine_record_not_verified' }, 0) } }))
+  await refusedMonitor.refresh()
+  refusedMonitor.startCheck()
+  refusedMonitor.startExport()
+  for (let index = 0; index < 8; index++) await new Promise((resolve) => setImmediate(resolve))
+  const refusedModel = refusedMonitor.model()
+  assert.equal(refusedModel.record.check.state, 'failed')
+  assert.equal(refusedModel.record.export.state, 'failed')
+  await view.post('status.changed', refusedModel)
+  assert.equal(view.find({ type: 'Text', text: 'The check could not start. Is node on your PATH?' })?.props.tone, 'warning')
+  assert.equal(view.find({ type: 'Text', text: 'Not exported: the record did not verify, so nothing was exported. Nothing was written.' })?.props.tone, 'warning')
+
+  // Even if ok were true on a failed job, success stays reserved for done and ok; later lines stay neutral.
+  await view.post('status.changed', {
+    ...refusedModel,
+    record: {
+      ...refusedModel.record,
+      check: { state: 'cancelled', startedAt: NOW, finishedAt: NOW, ok: null, lines: ['Cancelled. Nothing was changed.'] },
+      export: { state: 'failed', startedAt: NOW, finishedAt: NOW, ok: true, lines: ['Not exported: failed part way.', 'Second detail line.'] }
+    }
+  })
+  assert.equal(view.find({ type: 'Text', text: 'Cancelled. Nothing was changed.' })?.props.tone, 'neutral')
+  assert.equal(view.find({ type: 'Text', text: 'Not exported: failed part way.' })?.props.tone, 'warning')
+  assert.equal(view.find({ type: 'Text', text: 'Second detail line.' })?.props.tone, 'neutral')
+  await view.unmount()
 })
 
 test('where the limits act: Orca\'s sentence is quoted as Orca\'s', async () => {
