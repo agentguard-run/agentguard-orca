@@ -36,6 +36,61 @@ function removeOurCopy(file: string): void {
   }
 }
 
+/**
+ * Copies a regular file to a new destination created atomically with mode 0600 from byte 0
+ * (never world-readable before chmod). Throws EEXIST if destination already exists.
+ */
+export function copyExclusiveOwnerOnly(source: string, destination: string): void {
+  const srcFd = fs.openSync(source, fs.constants.O_RDONLY)
+  let dstFd: number | null = null
+  let created = false
+  try {
+    if (!fs.fstatSync(srcFd).isFile()) {
+      const err = new Error('EISDIR: source is not a regular file') as NodeJS.ErrnoException
+      err.code = 'EISDIR'
+      throw err
+    }
+    const flags =
+      fs.constants.O_WRONLY |
+      fs.constants.O_CREAT |
+      fs.constants.O_EXCL |
+      (fs.constants.O_NOFOLLOW ?? 0)
+    dstFd = fs.openSync(destination, flags, 0o600)
+    created = true
+    const buf = Buffer.allocUnsafe(64 * 1024)
+    for (;;) {
+      const n = fs.readSync(srcFd, buf, 0, buf.length, null)
+      if (n === 0) break
+      let offset = 0
+      while (offset < n) {
+        offset += fs.writeSync(dstFd, buf, offset, n - offset)
+      }
+    }
+    // Close the destination here so a flush error at close removes our copy and fails the export.
+    const fdToClose = dstFd
+    dstFd = null
+    fs.closeSync(fdToClose)
+  } catch (err) {
+    if (dstFd !== null) {
+      const fdToClose = dstFd
+      dstFd = null
+      try {
+        fs.closeSync(fdToClose)
+      } catch {
+        // ignore close error during cleanup
+      }
+    }
+    if (created) removeOurCopy(destination)
+    throw err
+  } finally {
+    try {
+      fs.closeSync(srcFd)
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export const realExportFiles: ExportFiles = {
   downloadsFolder() {
     const folder = path.join(os.homedir(), 'Downloads')
@@ -73,15 +128,13 @@ export const realExportFiles: ExportFiles = {
         const code = (error as NodeJS.ErrnoException).code
         if (code === 'EEXIST') continue
         if (code === 'EXDEV' || code === 'EPERM' || code === 'ENOTSUP') {
-          // A name that is taken is skipped before the copy, so a failed copy can only ever
-          // remove a file it made itself.
+          // A name that is taken is skipped before the copy, and O_EXCL creates the file
+          // with mode 0600 from the start so it is never world-readable before chmod.
           if (taken(destination)) continue
           try {
-            fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL)
+            copyExclusiveOwnerOnly(source, destination)
           } catch (copyError) {
             if ((copyError as NodeJS.ErrnoException).code === 'EEXIST') continue
-            // A copy that failed part way leaves nothing behind under our name.
-            removeOurCopy(destination)
             return null
           }
           restrict(destination)
